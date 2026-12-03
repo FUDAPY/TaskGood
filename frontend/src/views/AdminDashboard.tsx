@@ -144,6 +144,11 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const filterCalendarByFuncionario = (funcionarioId: string) => {
+    setSelectedFuncionario(funcionarioId);
+    setViewMode('calendar');
+  };
+
   useEffect(() => {
     fetchData();
   }, [startDate, endDate, selectedStatus, selectedFuncionario]);
@@ -298,7 +303,11 @@ export const AdminDashboard: React.FC = () => {
             {stats.ranking.map((func, index) => (
               <div
                 key={func.id}
-                className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/80 flex items-center justify-between"
+                className={`p-3.5 rounded-xl bg-slate-950/80 border flex items-center justify-between transition-colors ${
+                  selectedFuncionario === func.id
+                    ? 'border-emerald-500/60 bg-emerald-500/5'
+                    : 'border-slate-800/80'
+                }`}
               >
                 <div className="flex items-center gap-3">
                   <span className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-xs font-mono">
@@ -306,9 +315,15 @@ export const AdminDashboard: React.FC = () => {
                   </span>
                   <div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-slate-200 block">
+                      <button
+                        type="button"
+                        onClick={() => filterCalendarByFuncionario(func.id)}
+                        aria-pressed={selectedFuncionario === func.id}
+                        title={`Ver tareas de ${func.name} en el calendario`}
+                        className="text-xs font-bold text-slate-200 block text-left hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded"
+                      >
                         {func.name}
-                      </span>
+                      </button>
                       {func.role && (
                         <span
                           className={`text-[9px] font-bold uppercase px-1.5 py-0.2 rounded ${
@@ -514,7 +529,23 @@ export const AdminDashboard: React.FC = () => {
                   >
                     <td className="py-3 px-4 font-mono text-slate-300">{task.assignedDate}</td>
                     <td className="py-3 px-4 font-semibold text-slate-100">{task.title}</td>
-                    <td className="py-3 px-4 text-slate-300">{task.assignedTo?.name || 'N/A'}</td>
+                    <td className="py-3 px-4 text-slate-300">
+                      {task.assignedTo?.name ? (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            filterCalendarByFuncionario(task.assignedTo._id);
+                          }}
+                          title={`Ver tareas de ${task.assignedTo.name} en el calendario`}
+                          className="text-left hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded"
+                        >
+                          {task.assignedTo.name}
+                        </button>
+                      ) : (
+                        'N/A'
+                      )}
+                    </td>
                     <td className="py-3 px-4">{renderTaskTypeBadge(task.type)}</td>
                     <td className="py-3 px-4">
                       <span
