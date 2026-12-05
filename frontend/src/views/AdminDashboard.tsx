@@ -901,7 +901,7 @@ const TaskCardMobile = ({ task }: TaskCardProps) => {
       ) : (
         {/* Vista Calendario (secundaria - planificación mensual) */}
         <div className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-xl">
-          {/* Cabecera del Mes */}
+          {/* Cabecera del Mes (Calendario) */}
           <div className="p-4 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between">
             <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
               <CalendarIcon className="w-4 h-4 text-emerald-400" />
