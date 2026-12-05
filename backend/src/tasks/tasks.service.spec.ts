@@ -1,5 +1,6 @@
 import { TasksService } from './tasks.service';
-import { TaskType } from './schemas/task.schema';
+import { BadRequestException } from '@nestjs/common';
+import { TaskStatus, TaskType } from './schemas/task.schema';
 
 describe('TasksService - Recurrence Engine', () => {
   let service: TasksService;
@@ -69,6 +70,94 @@ describe('TasksService - Recurrence Engine', () => {
     it('addDaysToDateString debe proyectar la fecha en formato YYYY-MM-DD', () => {
       expect(service.addDaysToDateString('2026-11-21', 7)).toBe('2026-11-28');
       expect(service.addDaysToDateString('2026-11-21', 15)).toBe('2026-12-06');
+    });
+  });
+
+  describe('Filtrado de fechas del administrador', () => {
+    it('calcula hoy según America/Asuncion, incluso antes de medianoche UTC', () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-05T02:00:00.000Z'));
+      expect((service as any).getTodayString()).toBe('2026-12-04');
+      jest.useRealTimers();
+    });
+
+    it('consulta los extremos del rango como días inclusivos', async () => {
+      const exec = jest.fn().mockResolvedValue([]);
+      const sort = jest.fn().mockReturnValue({ exec });
+      const populateHistory = jest.fn().mockReturnValue({ sort });
+      const populateUser = jest.fn().mockReturnValue({ populate: populateHistory });
+      (service as any).taskModel.find = jest.fn().mockReturnValue({
+        populate: populateUser,
+      });
+      jest.spyOn(service, 'ensureRecurringTasksForRange').mockResolvedValue();
+
+      await service.findAllAdmin({ startDate: '2026-12-01', endDate: '2026-12-05' });
+
+      expect((service as any).taskModel.find).toHaveBeenCalledWith({});
+      expect((service as any).taskModel.find).toHaveBeenLastCalledWith({
+        assignedDate: { $gte: '2026-12-01', $lte: '2026-12-05' },
+      });
+    });
+
+    it('rechaza fechas inválidas o rangos invertidos', async () => {
+      await expect(
+        service.findAllAdmin({ startDate: '2026-02-30', endDate: '2026-03-01' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.findAllAdmin({ startDate: '2026-12-06', endDate: '2026-12-05' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('acepta filtros de rango opcionales en métricas conservando la respuesta', async () => {
+      const exec = jest.fn().mockResolvedValue([
+        { status: TaskStatus.PENDIENTE, assignedTo: { toString: () => 'user-1' } },
+      ]);
+      (service as any).taskModel.find = jest.fn().mockReturnValue({ exec });
+      (service as any).userModel.find = jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValue([{
+          _id: { toString: () => 'user-1' },
+          name: 'Usuario',
+          email: 'usuario@example.test',
+          role: 'funcionario',
+        }]),
+      });
+
+      const stats = await service.getAdminStats('2026-12-01', '2026-12-05');
+
+      expect((service as any).taskModel.find).toHaveBeenCalledWith({
+        assignedDate: { $gte: '2026-12-01', $lte: '2026-12-05' },
+      });
+      expect(stats).toHaveProperty('overview');
+      expect(stats).toHaveProperty('ranking');
+      expect(stats.overview.total).toBe(1);
+    });
+
+    it('aplica el rango por defecto (últimos 15 días a +45) cuando no se proveen fechas', async () => {
+      // 2026-12-05T10:00:00.000Z = 07:00 del 05/12/2026 en America/Asuncion (UTC-3)
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-05T10:00:00.000Z'));
+      const exec = jest.fn().mockResolvedValue([]);
+      const sort = jest.fn().mockReturnValue({ exec });
+      const populateHistory = jest.fn().mockReturnValue({ sort });
+      const populateUser = jest.fn().mockReturnValue({ populate: populateHistory });
+      (service as any).taskModel.find = jest.fn().mockReturnValue({
+        populate: populateUser,
+      });
+      jest.spyOn(service, 'ensureRecurringTasksForRange').mockResolvedValue();
+
+      await service.findAllAdmin({});
+
+      // hoy = 2026-12-05 (hora local Asunción) -> default start = hoy-15, end = hoy+45
+      expect((service as any).ensureRecurringTasksForRange).toHaveBeenCalledWith('2026-11-20', '2027-01-19');
+      expect((service as any).taskModel.find).toHaveBeenCalledWith({
+        assignedDate: { $gte: '2026-11-20', $lte: '2027-01-19' },
+      });
+      jest.useRealTimers();
+    });
+
+    it('usa la fecha local de America/Asuncion para el rango por defecto antes de medianoche UTC', async () => {
+      // 2026-12-05T02:00:00.000Z = 23:00 del 04/12/2026 en America/Asuncion (UTC-3)
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-05T02:00:00.000Z'));
+      expect((service as any).getTodayString()).toBe('2026-12-04');
+      jest.useRealTimers();
     });
   });
 });

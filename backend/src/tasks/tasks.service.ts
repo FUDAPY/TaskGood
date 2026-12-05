@@ -31,11 +31,32 @@ export class TasksService {
 
   // Helper para obtener la fecha de hoy en formato local YYYY-MM-DD
   private getTodayString(): string {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Asuncion',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    return `${values.year}-${values.month}-${values.day}`;
+  }
+
+  private validateDateRange(startDate?: string, endDate?: string): void {
+    const isValidDate = (value: string) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const date = new Date(`${value}T00:00:00.000Z`);
+      return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    };
+
+    if (startDate && !isValidDate(startDate)) {
+      throw new BadRequestException('startDate debe tener formato YYYY-MM-DD y ser una fecha válida.');
+    }
+    if (endDate && !isValidDate(endDate)) {
+      throw new BadRequestException('endDate debe tener formato YYYY-MM-DD y ser una fecha válida.');
+    }
+    if (startDate && endDate && startDate > endDate) {
+      throw new BadRequestException('startDate no puede ser posterior a endDate.');
+    }
   }
 
   // Helper para obtener la fecha de mañana en formato YYYY-MM-DD
@@ -287,6 +308,7 @@ export class TasksService {
     status?: TaskStatus;
     funcionarioId?: string;
   }): Promise<Task[]> {
+    this.validateDateRange(filters.startDate, filters.endDate);
     const today = this.getTodayString();
     const rangeStart = filters.startDate || this.addDaysToDateString(today, -15);
     const rangeEnd = filters.endDate || this.addDaysToDateString(today, 45);
@@ -382,8 +404,15 @@ export class TasksService {
   }
 
   // Estadísticas y Ranking de Carga Laboral para el Admin
-  async getAdminStats() {
-    const allTasks = await this.taskModel.find().exec();
+  async getAdminStats(startDate?: string, endDate?: string) {
+    this.validateDateRange(startDate, endDate);
+    const taskQuery: any = {};
+    if (startDate || endDate) {
+      taskQuery.assignedDate = {};
+      if (startDate) taskQuery.assignedDate.$gte = startDate;
+      if (endDate) taskQuery.assignedDate.$lte = endDate;
+    }
+    const allTasks = await this.taskModel.find(taskQuery).exec();
     const total = allTasks.length;
     const pendientes = allTasks.filter((t) => t.status === TaskStatus.PENDIENTE).length;
     const enProceso = allTasks.filter((t) => t.status === TaskStatus.EN_PROCESO).length;

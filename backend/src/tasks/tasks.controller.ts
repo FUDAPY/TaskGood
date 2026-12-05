@@ -59,8 +59,11 @@ export class TasksController {
   // Métricas y ranking de funcionarios para el Admin
   @Get('admin/stats')
   @Roles(UserRole.ADMIN)
-  async getAdminStats() {
-    return this.tasksService.getAdminStats();
+  async getAdminStats(
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.tasksService.getAdminStats(startDate, endDate);
   }
 
   // Cambio de estado (Finalizado / Rechazado requiere justificación obligatoria)
