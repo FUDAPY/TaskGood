@@ -853,15 +853,15 @@ const TaskCardMobile = ({ task }: TaskCardProps) => {
                     <span className="text-xs font-mono font-bold text-slate-400">{colTasks.length}</span>
                   </div>
                   <div className="space-y-3 flex-1 overflow-y-auto">
-            {colTasks.map((task) => (
-              <TaskCard key={task._id} task={task} />
-            ))}
-            {colTasks.length === 0 && (
-              <div className="h-32 flex items-center justify-center text-[11px] text-slate-600 border border-dashed border-slate-800/70 rounded-xl">
-                Sin tareas
-              </div>
-            )}
-          </div>
+                    {colTasks.map((task) => (
+                      <TaskCard key={task._id} task={task} />
+                    ))}
+                    {colTasks.length === 0 && (
+                      <div className="h-32 flex items-center justify-center text-[11px] text-slate-600 border border-dashed border-slate-800/70 rounded-xl">
+                        Sin tareas
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
             })}
